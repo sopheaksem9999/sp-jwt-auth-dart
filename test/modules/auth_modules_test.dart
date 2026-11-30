@@ -253,6 +253,126 @@ void main() {
         contains('/auth/sessions/revoke-others'),
       );
     });
+
+    group('with the sp-jwt-auth package routes', () {
+      Future<SessionsModule> signedIn({SessionsHost? host}) async {
+        await store.write(
+          StoredSession(
+            accessToken: 'sess_token',
+            expiresAt: DateTime.now().toUtc().add(const Duration(hours: 1)),
+          ),
+        );
+        await auth.restore();
+        responseHandler = (options) async => Response<dynamic>(
+          requestOptions: options,
+          statusCode: 200,
+          data: {'revoked': true},
+        );
+        return SessionsModule(auth, host: host);
+      }
+
+      test('list reads {sessions: [...]} and adds camelCase fields', () async {
+        final sessions = await signedIn(host: SessionsHost.spJwtAuth);
+        responseHandler = (options) async => Response<dynamic>(
+          requestOptions: options,
+          statusCode: 200,
+          data: {
+            'sessions': [
+              {
+                'id': 's1',
+                'current': true,
+                'device_id': 'phone-1',
+                'device_name': 'Pixel',
+                'ip_address': '203.0.113.1',
+                'user_agent': 'UA',
+                'last_used_at': '2026-11-30T01:00:00+00:00',
+                'created_at': '2026-11-29T01:00:00+00:00',
+              },
+              {'id': 's2', 'current': false, 'device_id': null},
+            ],
+          },
+        );
+
+        final list = await sessions.list();
+
+        expect(list, hasLength(2));
+        expect(list[0]['deviceId'], equals('phone-1'));
+        expect(list[0]['device_id'], equals('phone-1'));
+        expect(list[0]['ip'], equals('203.0.113.1'));
+        expect(list[0]['userAgent'], equals('UA'));
+        expect(list[0]['lastActiveAt'], equals('2026-11-30T01:00:00+00:00'));
+        expect(list[1].containsKey('deviceId'), isFalse);
+      });
+
+      test('revokeOthers is DELETE /auth/sessions with no body', () async {
+        final sessions = await signedIn(host: SessionsHost.spJwtAuth);
+
+        await sessions.revokeOthers();
+
+        expect(capturedRequests.single.method, equals('DELETE'));
+        expect(
+          capturedRequests.single.path,
+          equals('https://api.example.com/auth/sessions'),
+        );
+        expect(capturedRequests.single.data, isNull);
+      });
+
+      test(
+        'without a host revokeOthers is unchanged (POST revoke-others)',
+        () async {
+          final sessions = await signedIn();
+
+          await sessions.revokeOthers();
+
+          expect(capturedRequests.single.method, equals('POST'));
+          expect(
+            capturedRequests.single.path,
+            contains('/auth/sessions/revoke-others'),
+          );
+        },
+      );
+
+      test(
+        'revokeDevice is DELETE /auth/sessions/devices/{id}, encoded',
+        () async {
+          final sessions = await signedIn(host: SessionsHost.spJwtAuth);
+
+          await sessions.revokeDevice('phone 1');
+
+          expect(capturedRequests.single.method, equals('DELETE'));
+          expect(
+            capturedRequests.single.path,
+            contains('/auth/sessions/devices/phone%201'),
+          );
+        },
+      );
+
+      test('revoke encodes the id', () async {
+        final sessions = await signedIn(host: SessionsHost.spJwtAuth);
+
+        await sessions.revoke('a b');
+
+        expect(capturedRequests.single.path, contains('/auth/sessions/a%20b'));
+      });
+
+      test('an empty, dot or slash id is refused before any request', () async {
+        final sessions = await signedIn(host: SessionsHost.spJwtAuth);
+
+        for (final bad in ['', '.', '..', 'a/b', r'a\b']) {
+          expect(
+            () => sessions.revoke(bad),
+            throwsArgumentError,
+            reason: 'revoke($bad)',
+          );
+          expect(
+            () => sessions.revokeDevice(bad),
+            throwsArgumentError,
+            reason: 'revokeDevice($bad)',
+          );
+        }
+        expect(capturedRequests, isEmpty);
+      });
+    });
   });
 
   group('AccountModule', () {

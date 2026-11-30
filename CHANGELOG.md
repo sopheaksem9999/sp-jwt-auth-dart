@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Added: `SessionsModule(auth, host: SessionsHost.spJwtAuth)` for the session routes `sopheak/sp-jwt-auth` 1.1.0 ships (`session_routes.enabled`): `revokeOthers()` becomes `DELETE /auth/sessions` with no body. New `revokeDevice(deviceId)` (`DELETE /auth/sessions/devices/{id}`).
+- Fixed: `SessionsModule.list()` returned an empty list for the package's `{sessions: [...]}` body; it now reads it (besides a bare list and `{data: [...]}`) and adds camelCase fields (`deviceId`, `deviceName`, `ip`, `userAgent`, `createdAt`, `lastActiveAt`) next to the snake_case ones.
+- Fixed: `SessionsModule.revoke(id)` put the id into the path as it was; it now URL-encodes it and throws `ArgumentError` for an empty id, `.`, `..` or one containing a slash, before any request.
+
 ## 0.2.0 (2026-10-30)
 
 - Fix: a refresh answered `200 { success: false }` with a numeric-string `error_code` (`"10010"`, `"10002"`) now ends the session like the int does (`SessionEnded` with `refreshRejected`, `SpAuthError` `refreshReuseDetected` with the parsed `errorCode`). Only an int `error_code` was recognised on that path; the non-2xx path already parsed strings. Same behaviour as `@sokpheak/sp-jwt-auth`.

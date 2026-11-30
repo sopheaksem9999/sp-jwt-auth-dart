@@ -161,6 +161,21 @@ final remove = auth.addListener(() { /* session changed */ });
 
 By default OTP follows the backend routes: `sendOtp(identifier:, channel:, purpose: 'login')` posts `{destination, channel, purpose}` to `/otp/request` and keeps the `otp_id` from the 202 response; `verifyOtp` posts `{otp_id, code, destination, channel}` to `/otp/verify`; `resendOtp` posts `{otp_id, destination, channel}` to `/otp/resend`. The backend requires `channel` (`email` or `sms`), so `sendOtp` defaults it to `email` and the captured channel is reused for verify and resend. `verifyOtp` and `resendOtp` throw `StateError` when no `otp_id` was captured (for example after an app restart) unless a custom `OtpOptions.verifyBody` / `sendBody` is set. `Endpoints` paths and `OtpOptions` builders override all of this (for example the paths of earlier releases, `/auth/otp/send` and `/auth/otp/verify`).
 
+### Sessions and devices
+
+`SessionsModule(auth, host: SessionsHost.spJwtAuth)` talks to the session routes `sopheak/sp-jwt-auth` 1.1.0 ships when `session_routes.enabled` is on (default prefix `/auth/sessions`):
+
+```dart
+final sessions = SessionsModule(auth, host: SessionsHost.spJwtAuth);
+
+final list = await sessions.list(); // id, current, deviceId, ip, userAgent, lastActiveAt, ...
+await sessions.revoke(list.firstWhere((s) => s['current'] != true)['id'] as String);
+await sessions.revokeOthers(); // DELETE /auth/sessions: the server keeps this session
+await sessions.revokeDevice('phone-1'); // DELETE /auth/sessions/devices/phone-1
+```
+
+The package answers snake_case (`device_id`, `ip_address`, `user_agent`, `last_used_at`, `created_at`); `list()` adds the camelCase names next to them. Ids are URL-encoded, and an empty id, `.`, `..` or one containing a slash throws `ArgumentError` before any request. Without `host`, `revokeOthers()` keeps its earlier host-defined route (`POST /auth/sessions/revoke-others`). Another user's session or device answers `404`.
+
 ### Endpoint paths: absolute vs relative
 
 `Endpoints.relativeToBase` controls how every endpoint path (login, refresh, logout, whoami, OTP, MFA, sessions, account) is joined to `baseUrl`:
