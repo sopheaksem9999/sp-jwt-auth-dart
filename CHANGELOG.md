@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.0 (2026-11-30)
 
 - Added: `SessionsModule(auth, host: SessionsHost.spJwtAuth)` for the session routes `sopheak/sp-jwt-auth` 1.1.0 ships (`session_routes.enabled`): `revokeOthers()` becomes `DELETE /auth/sessions` with no body. New `revokeDevice(deviceId)` (`DELETE /auth/sessions/devices/{id}`).
 - Fixed: `SessionsModule.list()` returned an empty list for the package's `{sessions: [...]}` body; it now reads it (besides a bare list and `{data: [...]}`) and adds camelCase fields (`deviceId`, `deviceName`, `ip`, `userAgent`, `createdAt`, `lastActiveAt`) next to the snake_case ones.
